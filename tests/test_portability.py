@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from lamassu.archive import Archive
 from lamassu.demo import populate
-from test_archive import fixture
+from test_archive import fixture, fixture_database
 
 
 class PortabilityTests(unittest.TestCase):
@@ -156,7 +156,7 @@ class PortabilityTests(unittest.TestCase):
         record_id = hashlib.sha256(
             json.dumps(["synthetic", "demo", digest]).encode()
         ).hexdigest()
-        with sqlite3.connect(path) as db:
+        with fixture_database(path) as db:
             db.execute(
                 "CREATE TABLE records (record_id TEXT PRIMARY KEY, provider TEXT, external_id TEXT, digest TEXT, imported_at TEXT, raw BLOB)"
             )

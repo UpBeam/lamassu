@@ -2,6 +2,7 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing, contextmanager
 from pathlib import Path
 from lamassu.archive import Archive, MAX_BYTES, parse
 
@@ -22,6 +23,28 @@ def fixture(**changes):
     )
     record.update(changes)
     return json.dumps(record).encode()
+
+
+@contextmanager
+def fixture_database(path):
+    # Exit the transaction (commit or roll back) before closing the handle.
+    with closing(sqlite3.connect(path)) as db, db:
+        yield db
+
+
+class FixtureDatabaseTests(unittest.TestCase):
+    def test_connection_closes_even_if_setup_fails(self):
+        # POSIX can unlink an open database, so check the handle directly.
+        with fixture_database(":memory:") as db:
+            db.execute("SELECT 1")
+        with self.assertRaises(sqlite3.ProgrammingError):
+            db.execute("SELECT 1")
+
+        with self.assertRaises(sqlite3.OperationalError):
+            with fixture_database(":memory:") as db:
+                db.execute("INSERT INTO missing VALUES (1)")
+        with self.assertRaises(sqlite3.ProgrammingError):
+            db.execute("SELECT 1")
 
 
 class ArchiveTests(unittest.TestCase):
@@ -123,7 +146,7 @@ class ArchiveTests(unittest.TestCase):
     def test_unrelated_and_newer_databases_are_refused(self):
         for version in [0, 3]:
             path = Path(self.temp.name) / f"other{version}.sqlite"
-            with sqlite3.connect(path) as db:
+            with fixture_database(path) as db:
                 db.execute("CREATE TABLE unrelated (value TEXT)")
                 db.execute(f"PRAGMA user_version={version}")
             with self.assertRaises(ValueError):
