@@ -22,6 +22,7 @@ On a new destination, a successful restore/export round trip is byte-identical t
 - Each record has `record_id`, `digest`, `imported_at`, and `raw_base64`.
 - Each link has `link_id`, `source_id`, `target_id`, `relation`, `reason`, and `created_at`.
 - The prototype limits a bundle to 64 MiB, 10,000 source revisions, and 10,000 relationships. Each original conversation is limited to 8 MiB.
+- Export and restore enforce the two counts independently. If either count is over its limit, export refuses the entire archive before writing a file. It never drops records or links to fit.
 - Original input formatting is significant: a reformatted export is a new revision, even if its meaning is unchanged.
 - The archive has no concept of current truth. Search includes superseded or conflicting revisions.
 
