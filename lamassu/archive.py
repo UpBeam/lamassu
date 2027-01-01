@@ -10,6 +10,7 @@ from pathlib import Path
 
 MAX_BYTES = 8 * 1024 * 1024
 MAX_BUNDLE_BYTES = 64 * 1024 * 1024
+MAX_BUNDLE_ITEMS = 10_000
 SCHEMA_VERSION = 2
 RELATIONS = {
     "continues",
@@ -106,6 +107,13 @@ def identity(record, raw):
 def _limit(value, maximum=100):
     if type(value) is not int or not 1 <= value <= maximum:
         raise ValueError(f"limit must be 1 to {maximum}")
+
+
+def _check_bundle_counts(records, links):
+    if records > MAX_BUNDLE_ITEMS:
+        raise ValueError(f"bundle exceeds limit of {MAX_BUNDLE_ITEMS} records")
+    if links > MAX_BUNDLE_ITEMS:
+        raise ValueError(f"bundle exceeds limit of {MAX_BUNDLE_ITEMS} links")
 
 
 class Archive:
@@ -386,6 +394,23 @@ class Archive:
         )
 
     def export(self):
+        # Pin one read snapshot without committing a caller's transaction.
+        self.connection.execute("SAVEPOINT bundle_export")
+        try:
+            bundle = self._read_bundle()
+        finally:
+            self.connection.execute("RELEASE bundle_export")
+        raw = json.dumps(bundle, ensure_ascii=True, indent=2).encode("utf-8") + b"\n"
+        if len(raw) > MAX_BUNDLE_BYTES:
+            raise ValueError("bundle exceeds 64 MiB prototype limit")
+        return raw
+
+    def _read_bundle(self):
+        # Refuse oversized archives before verifying and encoding their contents.
+        counts = self.connection.execute(
+            "SELECT (SELECT count(*) FROM records), (SELECT count(*) FROM links)"
+        ).fetchone()
+        _check_bundle_counts(*counts)
         check = self.verify()
         if not check["ok"]:
             raise ValueError("archive verification failed; refusing export")
@@ -400,11 +425,9 @@ class Archive:
                 "SELECT * FROM records ORDER BY record_id"
             )
         ]
-        bundle = dict(schema="lamassu.bundle.v1", records=records, links=self.links())
-        raw = json.dumps(bundle, ensure_ascii=True, indent=2).encode("utf-8") + b"\n"
-        if len(raw) > MAX_BUNDLE_BYTES:
-            raise ValueError("bundle exceeds 64 MiB prototype limit")
-        return raw
+        links = self.links()
+        _check_bundle_counts(len(records), len(links))
+        return dict(schema="lamassu.bundle.v1", records=records, links=links)
 
     def restore(self, raw):
         bundle = _json(raw, MAX_BUNDLE_BYTES)
@@ -414,15 +437,12 @@ class Archive:
             or bundle["schema"] != "lamassu.bundle.v1"
         ):
             raise ValueError("unsupported bundle format")
-        if (
-            not isinstance(bundle["records"], list)
-            or len(bundle["records"]) > 10000
-            or not isinstance(bundle["links"], list)
-            or len(bundle["links"]) > 10000
-        ):
+        records, links = bundle["records"], bundle["links"]
+        if not isinstance(records, list) or not isinstance(links, list):
             raise ValueError("invalid bundle collections")
+        _check_bundle_counts(len(records), len(links))
         prepared, seen = [], set()
-        for item in bundle["records"]:
+        for item in records:
             if not isinstance(item, dict) or set(item) != {
                 "record_id",
                 "digest",
@@ -446,7 +466,7 @@ class Archive:
             seen.add(record_id)
             prepared.append((source, item["imported_at"]))
         # A bundle is self-contained: links may not rely on records already at destination.
-        for item in bundle["links"]:
+        for item in links:
             if not isinstance(item, dict) or set(item) != {
                 "link_id",
                 "source_id",
@@ -480,7 +500,7 @@ class Archive:
         with self.connection:
             for source, imported_at in prepared:
                 added += self._ingest(source, imported_at)["added"]
-            for item in bundle["links"]:
+            for item in links:
                 self.connection.execute(
                     "INSERT OR IGNORE INTO links VALUES (?, ?, ?, ?, ?, ?)",
                     tuple(
@@ -498,5 +518,5 @@ class Archive:
         return dict(
             records_added=added,
             records_seen=len(prepared),
-            links_seen=len(bundle["links"]),
+            links_seen=len(links),
         )
