@@ -394,6 +394,18 @@ class Archive:
         )
 
     def export(self):
+        # Pin one read snapshot without committing a caller's transaction.
+        self.connection.execute("SAVEPOINT bundle_export")
+        try:
+            bundle = self._read_bundle()
+        finally:
+            self.connection.execute("RELEASE bundle_export")
+        raw = json.dumps(bundle, ensure_ascii=True, indent=2).encode("utf-8") + b"\n"
+        if len(raw) > MAX_BUNDLE_BYTES:
+            raise ValueError("bundle exceeds 64 MiB prototype limit")
+        return raw
+
+    def _read_bundle(self):
         # Refuse oversized archives before verifying and encoding their contents.
         counts = self.connection.execute(
             "SELECT (SELECT count(*) FROM records), (SELECT count(*) FROM links)"
@@ -414,13 +426,8 @@ class Archive:
             )
         ]
         links = self.links()
-        # Another connection may have added evidence since the initial count.
         _check_bundle_counts(len(records), len(links))
-        bundle = dict(schema="lamassu.bundle.v1", records=records, links=links)
-        raw = json.dumps(bundle, ensure_ascii=True, indent=2).encode("utf-8") + b"\n"
-        if len(raw) > MAX_BUNDLE_BYTES:
-            raise ValueError("bundle exceeds 64 MiB prototype limit")
-        return raw
+        return dict(schema="lamassu.bundle.v1", records=records, links=links)
 
     def restore(self, raw):
         bundle = _json(raw, MAX_BUNDLE_BYTES)
