@@ -1,0 +1,3 @@
+# Source bytes determine archive revision IDs on every platform.
+*.json text eol=lf
+*.txt text eol=lf
