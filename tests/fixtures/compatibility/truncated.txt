@@ -1,0 +1,1 @@
+{"schema":"lamassu.conversation.v1","provider":"synthetic","external_id":"cut","messages":[

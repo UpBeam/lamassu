@@ -1,0 +1,9 @@
+{
+  "schema": "lamassu.conversation.v1",
+  "provider": "synthetic",
+  "external_id": "duplicate",
+  "messages": [
+    {"id": "same", "role": "user", "text": "First observation."},
+    {"id": "same", "role": "tool", "text": "Second observation."}
+  ]
+}

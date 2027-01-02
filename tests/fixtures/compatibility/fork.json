@@ -1,0 +1,10 @@
+{
+  "schema": "lamassu.conversation.v1",
+  "provider": "synthetic",
+  "external_id": "fork",
+  "messages": [
+    {"id": "root", "role": "user", "text": "Which bed?"},
+    {"id": "left", "role": "assistant", "text": "North", "parent_id": "root"},
+    {"id": "right", "role": "assistant", "text": "South", "parent_id": "root"}
+  ]
+}

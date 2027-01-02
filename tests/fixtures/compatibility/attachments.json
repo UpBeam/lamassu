@@ -1,0 +1,12 @@
+{
+  "schema": "lamassu.conversation.v1",
+  "provider": "synthetic",
+  "external_id": "attachments",
+  "messages": [
+    {"id": "a", "role": "assistant", "text": "Show both plots."},
+    {"id": "u", "role": "user", "text": "Two plans.", "attachments": [
+      {"id": "north", "name": "north.txt"},
+      {"id": "south", "name": "south.txt"}
+    ]}
+  ]
+}

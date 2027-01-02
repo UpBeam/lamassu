@@ -1,0 +1,11 @@
+{
+  "schema": "lamassu.conversation.v1",
+  "provider": "synthetic",
+  "external_id": "garden",
+  "messages": [
+    {"id": "s", "role": "system", "text": "Record each reading.", "at": "2026-03-01T04:15:00Z"},
+    {"id": "u", "role": "user", "text": "温度 🌱", "at": "2026-03-01T10:00:01+05:45"},
+    {"id": "t", "role": "tool", "text": "Näyte A\n18 °C"},
+    {"id": "a", "role": "assistant", "text": "Plot A is 18 °C.", "at": "2026-02-28T20:45:03-07:30"}
+  ]
+}
